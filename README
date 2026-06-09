@@ -44,11 +44,8 @@ python main_dw.py
 ## Ce qui est nettoyé automatiquement
 
 **Pointages**
-- Pointage un week-end ou jour férié → supprimé ou corrigé
 - Heure d'entrée ou sortie manquante → imputée selon l'horaire légal du schedule si discipline ≥ 70, sinon session annulée
 - Arrivée après 30 minutes de tolérance → marqué `late`
-- Statut `present` sans aucune heure pointée → corrigé en `absent`
-
 **Congés**
 - Maternité attribuée à un homme → type corrigé en congé annuel
 - Paternité attribuée à une femme → type corrigé en congé annuel
@@ -64,7 +61,6 @@ python main_dw.py
 - Email invalide → remplacé par un placeholder
 
 **Paiements**
-- CNSS mal calculé → recalculé à 9.68% du brut
 - Référence manquante → générée automatiquement
 - Fiche en double → supprimée
 
