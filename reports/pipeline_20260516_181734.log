@@ -1,0 +1,9 @@
+18:17:34  Pipeline module_rh — ETL + Data Warehouse
+18:17:34  Démarrage : 16/05/2026 à 18:17:34
+
+18:17:34  [ 1/2 ] ETL — extraction et nettoyage des données...
+18:17:34  Le pipeline ETL a échoué : No module named 'extractors.extractor'
+Traceback (most recent call last):
+  File "D:\Module_RH\main.py", line 58, in main
+    from extractors.extractor     import run_extract
+ModuleNotFoundError: No module named 'extractors.extractor'

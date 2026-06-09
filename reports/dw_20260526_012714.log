@@ -1,0 +1,4 @@
+01:27:14  Data Warehouse — module_rh_clean → module_rh_dw
+01:27:14  Démarrage : 26/05/2026 à 01:27:14
+
+01:27:14  Erreur : No module named 'datawarehouse.create_tables'
