@@ -1,168 +1,92 @@
 # Module RH — Pipeline ETL + Data Warehouse
 
-Projet Python qui nettoie les données RH d'une application Laravel et les prépare pour l'analyse.
+## Description
+Module RH est un projet de Business Intelligence (BI) réalisé dans le cadre du PFE 2026.
+Il consiste à nettoyer, transformer et charger les données RH d'une plateforme ERP SaaS
+générées avec des factories Laravel (données fake),
+afin de les rendre réelles et exploitables dans un DataWarehouse.
 
----
+## Architecture : ETL Pipeline — Layered Architecture
+J'ai opté pour une approche modulaire (Layered Architecture) afin de séparer proprement l'extraction, la logique de nettoyage et le chargement dans le DataWarehouse.
 
-## Ce que fait ce projet
+```
+ModulRH-ETL/
+│
+├── config/             # Connexion BDD (MySQL)
+├── extraction/         # Récupération des données brutes
+├── transformation/     # Scripts de nettoyage par domaine (Users, Payments, Congés...)
+│   └── etl/            # Nettoyage qualité + calculs métier
+├── datawarehouse/      # Chargement des tables de dimensions et faits
+├── data/               # Logs et rapports d'exécution (CSV)
+├── main.py             # Nettoyage des données
+├── main_etl.py         # ETL qualité
+├── main_dw.py          # DataWarehouse
+└── README.md
+```
 
-On part des données brutes de l'application RH (Laravel) qui contiennent des erreurs, des incohérences et des valeurs manquantes. Le pipeline les nettoie automatiquement et les charge dans deux bases :
+## Technologies utilisées
 
-- **module_rh_clean** — les mêmes données, mais propres et corrigées
-- **module_rh_dw** — un Data Warehouse prêt pour l'analyse BI
+| Outil | Version | Rôle |
+|---|---|---|
+| Python | 3.12 | Langage principal |
+| SQLAlchemy | — | Connexion MySQL |
+| pandas | — | Manipulation données |
+| pymysql | — | Driver MySQL |
+| phpMyAdmin | — | Vérification visuelle |
+| MySQL (XAMPP) | MariaDB 10.4 | Base de données source |
+| Power BI Desktop | — | Dashboards BI |
+| VS Code | — | Environnement de développement |
 
----
+## Base de données source
+**Nom :** `module_rh`  
+**Hôte :** `127.0.0.1`
 
-## Installation
+| Table | Action | Statut |
+|---|---|---|
+| users | Nettoyage + rôles | 
+| departements | Extract (référence) | 
+| postes | Extract (référence) | 
+| contract_types | Extract (référence) | 
+| contracts | Nettoyage cohérence | 
+| attendances | Nettoyage + calcul heures |
+| leaves | Vérification règles légales | 
+| payments | Normalisation paie TND | 
 
+## Pipeline ETL
+
+| Étape | Fichier | Action |
+|---|---|---|
+| 1 | `main.py` | Nettoyage données fake → réelles |
+| 2 | `main_etl.py` | Qualité : doublons, incohérences, calculs |
+| 3 | `main_dw.py` | Chargement DataWarehouse |
+
+## DataWarehouse
+Base de données : `module_rh_dw`
+
+```
+dim_temps
+dim_employe
+dim_departement
+dim_conge
+FACT_PAIEMENTS
+```
+
+## Comment exécuter
+
+### 1. Prérequis
 ```bash
 pip install -r requirements.txt
 ```
 
-Configurer la connexion MySQL dans `config/settings.py` (host, user, password).
+### 2. Lancer le pipeline
+Lancer dans l'ordre :
 
----
+1. `main.py`
+2. `main_etl.py`
+3. `main_dw.py`
 
-## Lancement
-
-```bash
-# Tout lancer d'un coup
-python main.py
-
-# Voir les anomalies sans rien modifier en base
-python main.py --dry-run
-
-# ETL uniquement
-python main_etl.py
-
-# Data Warehouse uniquement
-python main_dw.py
+### 3. Résultat attendu
 ```
-
----
-
-## Ce qui est nettoyé automatiquement
-
-**Pointages**
-- Heure d'entrée ou sortie manquante → imputée selon l'horaire légal du schedule si discipline ≥ 70, sinon session annulée
-- Arrivée après 30 minutes de tolérance → marqué `late`
-**Congés**
-- Maternité attribuée à un homme → type corrigé en congé annuel
-- Paternité attribuée à une femme → type corrigé en congé annuel
-- Employé CIVP qui demande un congé annuel → refusé automatiquement
-- Deux congés qui se chevauchent → le deuxième est refusé
-- Congé maladie sans justificatif → repassé en attente
-- Nombre de jours incohérent → recalculé sur les vrais jours ouvrés
-
-**Employés**
-- Salaire à zéro → remplacé par le SMIG (530 TND)
-- Genre incohérent avec le prénom → corrigé automatiquement
-- Genre manquant → déduit du prénom
-- Email invalide → remplacé par un placeholder
-
-**Paiements**
-- Référence manquante → générée automatiquement
-- Fiche en double → supprimée
-
----
-
-## Schéma Data Warehouse
-
-Le DW suit un **schéma en étoile** avec 4 dimensions et 1 table de faits.
-
+Connexion réussie !
+TERMINÉ AVEC SUCCÈS !
 ```
-dim_temps           dim_departement
-    │                      │
-    └──────────────────────┤
-                           │
-              dim_employe──┤
-                           │
-                      fact_paiements  (1 968 lignes)
-                      1 ligne / employé / mois
-                           │
-              dim_conge────┘
-```
-
-### Les 4 dimensions
-
-| Table | Lignes | Contenu |
-|---|---|---|
-| `dim_temps` | 390 | Calendrier — jour, mois, trimestre, année, jours fériés |
-| `dim_departement` | 8 | Nom du département |
-| `dim_employe` | 164 | Nom, genre, contrat, schedule, poste, salaire, discipline |
-| `dim_conge` | 15 | Type de congé × statut, payé ou non |
-
-### La table de faits
-
-`fact_paiements` — **1 ligne par employé par mois** avec toutes les mesures :
-
-| Groupe | Colonnes |
-|---|---|
-| Paiement | salaire_base, salaire_brut, cnss, irpp, css, net_a_payer, heures_sup, primes |
-| Pointage du mois | heures_travaillees, nb_jours_presents, nb_retards, nb_absences, nb_demi_journees |
-| Congé du mois | nb_jours_conge, nb_conges |
-
----
-
-## Exemples de questions auxquelles répond le DW
-
-```sql
--- Masse salariale par département
-SELECT d.nom_departement, SUM(f.net_a_payer) AS total_net
-FROM fact_paiements f
-JOIN dim_departement d ON d.id_departement = f.id_departement
-GROUP BY d.nom_departement;
-
--- Taux d'absentéisme par mois
-SELECT t.nom_mois, t.annee,
-       SUM(f.nb_absences) AS absences,
-       SUM(f.nb_jours_presents) AS presents
-FROM fact_paiements f
-JOIN dim_temps t ON t.id_temps = f.id_temps
-GROUP BY t.annee, t.mois;
-
--- Employés les plus en retard
-SELECT e.nom_complet, SUM(f.nb_retards) AS total_retards
-FROM fact_paiements f
-JOIN dim_employe e ON e.id_employe = f.id_employe
-GROUP BY e.nom_complet
-ORDER BY total_retards DESC
-LIMIT 10;
-```
-
----
-
-## Résultats
-
-```
-45 302 lignes extraites
- 7 518 anomalies corrigées
- 1 968 lignes dans fact_paiements
-    ~30 secondes — pipeline complet
-```
-
-Le rapport détaillé est généré dans `reports/etl_report.html`.
-
----
-
-## Structure des dossiers
-
-```
-config/          → paramètres de connexion et constantes métier
-extractors/      → lecture depuis module_rh (MySQL)
-transformers/    → règles de nettoyage par module
-etl/             → orchestration + chargement dans module_rh_clean
-datawarehouse/   → construction du schéma étoile
-reports/         → génération du rapport HTML
-```
-
----
-
-## Paramètres métier
-
-| Paramètre | Valeur | Description |
-|---|---|---|
-| `SEUIL_DISCIPLINE` | 70 | Score min pour imputer l'heure légale |
-| `RETARD_MAX_MIN` | 30 min | Tolérance retard après l'heure d'entrée |
-| `SMIG_MENSUEL` | 530 TND | Valeur imputée si salaire = 0 |
-| `CNSS_TAUX` | 9.68% | Taux de cotisation salarié |
